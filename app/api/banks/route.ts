@@ -1,24 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin, userIdPattern } from "../auth";
+import { requireAdmin, requireUser, userIdPattern } from "../auth";
 
 const bankColumns = "id,short_name,bank_name,holder_name,account_number,ifsc_code,buy_date,start_date,end_date,vendor_name,rent,opening_balance,banking_username,banking_password,card_number,card_expiry,atm_pin,atm_cvv,upi_pin,login_pin,t_pin,created_at,Status";
 
 export async function GET(request: NextRequest) {
-  const admin = await requireAdmin(request);
-  if (admin instanceof NextResponse) return admin;
+  const actor = await requireUser(request);
+  if (actor instanceof NextResponse) return actor;
   const pageValue = request.nextUrl.searchParams.get("page") || "0";
   if (!/^\d{1,5}$/.test(pageValue)) {
     return NextResponse.json({ error: "Invalid page." }, { status: 400 });
   }
   const offset = Number(pageValue) * 25;
-  const { data, error } = await admin.supabase.from("bank_records")
-    .select(bankColumns).order("created_at", { ascending: false }).order("id").range(offset, offset + 25);
+  const canManage = actor.role === "admin";
+  const columns = canManage ? bankColumns : "id,short_name,bank_name,holder_name,Status,created_at";
+  const { data, error } = await actor.supabase.from("bank_records")
+    .select(columns).order("created_at", { ascending: false }).order("id").range(offset, offset + 25);
   if (error) {
     console.error("Supabase bank list failed.", error.code);
     return NextResponse.json({ error: "Could not load banks. Check database permissions." }, { status: 503 });
   }
   return NextResponse.json(
-    { banks: data.slice(0, 25), hasMore: data.length > 25 },
+    { banks: data.slice(0, 25), hasMore: data.length > 25, canManage },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

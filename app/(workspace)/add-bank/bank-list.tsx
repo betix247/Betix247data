@@ -78,12 +78,13 @@ export default function BankList({ revision }: { revision: number }) {
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<Bank | null>(null);
   const [dialogMode, setDialogMode] = useState<"view" | "edit">("view");
+  const [canManage, setCanManage] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/banks?page=${page}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        const result: { banks?: Bank[]; hasMore?: boolean; error?: string } = await response.json();
+        const result: { banks?: Bank[]; hasMore?: boolean; canManage?: boolean; error?: string } = await response.json();
         if (response.status === 401) {
           router.replace("/");
           return;
@@ -91,6 +92,7 @@ export default function BankList({ revision }: { revision: number }) {
         if (!response.ok || !result.banks) throw new Error(result.error || "Could not load banks.");
         setBanks(result.banks);
         setHasMore(!!result.hasMore);
+        setCanManage(!!result.canManage);
         setError("");
       })
       .catch((cause: unknown) => {
@@ -223,7 +225,7 @@ export default function BankList({ revision }: { revision: number }) {
       {loading ? <p>Loading banks...</p> : banks.length === 0 ? <p>No banks found.</p> : (
         <div className="user-table-wrap">
           <table className="user-table">
-            <thead><tr><th>Short name</th><th>Bank name</th><th>Holder name</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Short name</th><th>Bank name</th><th>Holder name</th><th>Status</th>{canManage && <th>Actions</th>}</tr></thead>
             <tbody>{banks.map((bank) => {
               const active = bank.Status.toLowerCase() === "active";
               return (
@@ -232,16 +234,14 @@ export default function BankList({ revision }: { revision: number }) {
                   <td>{bank.bank_name}</td>
                   <td>{bank.holder_name}</td>
                   <td>
-                    <button type="button" role="switch" aria-checked={active} className={`bank-status-switch${active ? " is-active" : ""}`} disabled={!!busyId} onClick={() => updateStatus(bank)} aria-label={`${active ? "Deactivate" : "Activate"} ${bank.short_name}`}>
-                      <span />
-                    </button>
-                    <span className="bank-status-label">{bank.Status}</span>
+                    {canManage ? <button type="button" role="switch" aria-checked={active} className={`bank-status-switch${active ? " is-active" : ""}`} disabled={!!busyId} onClick={() => updateStatus(bank)} aria-label={`${active ? "Deactivate" : "Activate"} ${bank.short_name}`}><span /></button> : <span className={`withdraw-status-label status-${active ? "success" : "failed"}`}>{active ? "Active" : "Inactive"}</span>}
+                    {canManage && <span className="bank-status-label">{bank.Status}</span>}
                   </td>
-                  <td><div className="user-actions">
+                  {canManage && <td><div className="user-actions">
                     <button type="button" className="user-action" onClick={() => openDialog(bank, "view")} disabled={!!busyId}>View</button>
                     <button type="button" className="user-action" onClick={() => openDialog(bank, "edit")} disabled={!!busyId}>Edit</button>
                     <button type="button" className="user-action user-delete" onClick={() => deleteBank(bank)} disabled={!!busyId}>Delete</button>
-                  </div></td>
+                  </div></td>}
                 </tr>
               );
             })}</tbody>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import BankList from "./bank-list";
 
@@ -11,6 +11,22 @@ export default function AddBank() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [revision, setRevision] = useState(0);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/profile", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 401) return router.replace("/");
+        const result: { role?: string; error?: string } = await response.json();
+        if (!response.ok || !result.role) throw new Error(result.error || "Could not verify access.");
+        setIsAdmin(result.role === "admin");
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not verify access.");
+      });
+    return () => controller.abort();
+  }, [router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,10 +70,10 @@ export default function AddBank() {
   return (
     <>
       <p className="dashboard-eyebrow">BANK MANAGEMENT</p>
-      <h1>Add bank</h1>
-      <p className="dashboard-subtitle">Enter the bank details below. Fields marked with * are required.</p>
+      <h1>{isAdmin === false ? "Banks" : "Add bank"}</h1>
+      <p className="dashboard-subtitle">{isAdmin === false ? "View the available bank list below." : "Enter the bank details below. Fields marked with * are required."}</p>
 
-      <section className="dashboard-empty bank-form-card" aria-label="Add bank form">
+      {isAdmin && <section className="dashboard-empty bank-form-card" aria-label="Add bank form">
         <form onSubmit={handleSubmit}>
           <fieldset className="bank-form-section">
             <legend>Bank details</legend>
@@ -162,7 +178,7 @@ export default function AddBank() {
           {success && <p className="success" role="status">{success}</p>}
           <button className="submit-button bank-submit" type="submit" disabled={saving}>{saving ? "Saving..." : "Save bank"}</button>
         </form>
-      </section>
+      </section>}
       <BankList revision={revision} />
     </>
   );
