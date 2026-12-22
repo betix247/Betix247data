@@ -75,6 +75,8 @@ input:focus { border-color: #9af4b8; box-shadow: 0 0 0 3px #9af4b826; }
 .logout-button { border: 1px solid #3b5146; border-radius: 9px; background: transparent; padding: 10px 16px; color: #dce5df; font-size: 13px; font-weight: 600; }
 .logout-button:hover:not(:disabled) { border-color: #9af4b8; color: #9af4b8; }
 .logout-button:disabled { opacity: .65; cursor: wait; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+.password-dialog { width: min(520px, calc(100vw - 32px)); position: fixed; inset: 50% auto auto 50%; margin: 0; transform: translate(-50%, -50%); }
 .dashboard-content { max-width: 1920px; margin: 0 auto; padding: 64px 24px; }
 .dashboard-eyebrow { color: #9af4b8; font-size: 11px; font-weight: 700; letter-spacing: .14em; margin: 0 0 12px; }
 .dashboard-subtitle { color: #99a9a2; font-size: 14px; margin: 10px 0 32px; }
@@ -169,6 +171,7 @@ input:focus { border-color: #9af4b8; box-shadow: 0 0 0 3px #9af4b826; }
 .bank-status-switch.is-active span { transform: translateX(18px); }
 .bank-status-label { color: #c7d2cc; font-size: 12px; }
 .bank-dialog { width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px; border: 1px solid #33413c; border-radius: 14px; background: #0c1416; color: #f4f8f5; }
+.bank-dialog { position: fixed; inset: 50% auto auto 50%; margin: 0; transform: translate(-50%, -50%); overflow: auto; }
 .bank-dialog::backdrop { background: #020504cc; }
 .bank-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .bank-dialog-heading h2, .bank-dialog-heading p { margin: 0; }

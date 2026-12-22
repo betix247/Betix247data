@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { documentItems, mainItems, type NavigationItem } from "./navigation";
 
 function NavigationItems({ items, pathname, onNavigate }: { items: NavigationItem[]; pathname: string; onNavigate: () => void }) {
@@ -22,6 +22,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [role, setRole] = useState("");
+  const passwordDialogRef = useRef<HTMLDialogElement>(null);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordNotice, setPasswordNotice] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,6 +55,40 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     } catch {
       setError("Could not sign out. Please try again.");
       setLoading(false);
+    }
+  }
+
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const currentPassword = data.get("currentPassword");
+    const newPassword = data.get("newPassword");
+    const confirmPassword = data.get("confirmPassword");
+    setPasswordError("");
+    setPasswordNotice("");
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New passwords do not match.");
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      const response = await fetch("/api/profile/password", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const result: { error?: string } = await response.json();
+      if (!response.ok) {
+        setPasswordError(result.error || "Could not change password.");
+        return;
+      }
+      form.reset();
+      setPasswordNotice("Password changed successfully.");
+    } catch {
+      setPasswordError("Could not connect to the server.");
+    } finally {
+      setPasswordSaving(false);
     }
   }
 
@@ -85,13 +123,36 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             </button>
             <span>{[...mainItems, ...documentItems].find((item) => item.href === pathname)?.label ?? "Dashboard"}</span>
           </div>
-          <button className="logout-button" onClick={handleLogout} disabled={loading}>{loading ? "Signing out..." : "Sign out"}</button>
+          <div className="header-actions">
+            <button className="logout-button" onClick={() => { setPasswordError(""); setPasswordNotice(""); passwordDialogRef.current?.showModal(); }} disabled={loading}>Change password</button>
+            <button className="logout-button" onClick={handleLogout} disabled={loading}>{loading ? "Signing out..." : "Sign out"}</button>
+          </div>
         </header>
         <div className="dashboard-content">
           {error && <p className="error" role="alert">{error}</p>}
           {children}
         </div>
       </main>
+      <dialog ref={passwordDialogRef} className="bank-dialog password-dialog">
+        <form onSubmit={changePassword}>
+          <div className="bank-dialog-heading">
+            <div><h2>Change password</h2><p>Use at least 8 characters.</p></div>
+            <button type="button" className="dialog-close" onClick={() => passwordDialogRef.current?.close()} aria-label="Close change password">&times;</button>
+          </div>
+          <label htmlFor="current-password">Current password</label>
+          <input id="current-password" name="currentPassword" type="password" autoComplete="current-password" required />
+          <label htmlFor="new-password">New password</label>
+          <input id="new-password" name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
+          <label htmlFor="confirm-password">Confirm new password</label>
+          <input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required />
+          {passwordError && <p className="error" role="alert">{passwordError}</p>}
+          {passwordNotice && <p className="success" role="status">{passwordNotice}</p>}
+          <div className="user-actions bank-dialog-actions">
+            <button type="submit" className="user-action user-save" disabled={passwordSaving}>{passwordSaving ? "Saving..." : "Change password"}</button>
+            <button type="button" className="user-action" onClick={() => passwordDialogRef.current?.close()} disabled={passwordSaving}>Close</button>
+          </div>
+        </form>
+      </dialog>
     </div>
   );
 }

@@ -10,11 +10,7 @@ type Bank = {
   holder_name: string;
   account_number?: string;
   ifsc_code?: string;
-  buy_date?: string;
-  start_date?: string;
-  end_date?: string | null;
-  vendor_name?: string | null;
-  rent?: number | null;
+
   opening_balance?: number | null;
   banking_username?: string | null;
   banking_password?: string | null;
@@ -25,6 +21,11 @@ type Bank = {
   upi_pin?: string | null;
   login_pin?: string | null;
   t_pin?: string | null;
+    buy_date?: string;
+  start_date?: string;
+  end_date?: string | null;
+  vendor_name?: string | null;
+  rent?: number | null;
   created_at: string;
   Status: string;
 };
