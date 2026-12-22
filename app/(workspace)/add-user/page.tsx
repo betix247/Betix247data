@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import UserList from "./user-list";
 
@@ -10,6 +10,26 @@ export default function AddUser() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [revision, setRevision] = useState(0);
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/profile", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 401) return router.replace("/");
+        const result: { role?: string; error?: string } = await response.json();
+        if (!response.ok || !result.role) throw new Error(result.error || "Could not verify access.");
+        if (result.role !== "admin") {
+          router.replace("/dashboard");
+          return;
+        }
+        setAllowed(true);
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not verify access.");
+      });
+    return () => controller.abort();
+  }, [router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,6 +62,8 @@ export default function AddUser() {
       setLoading(false);
     }
   }
+
+  if (!allowed) return <main className="dashboard-status">{error || "Checking access..."}</main>;
 
   return (
     <>

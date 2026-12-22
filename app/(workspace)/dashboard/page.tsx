@@ -35,6 +35,7 @@ export default function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
   const pollingStopped = useRef(false);
 
@@ -76,6 +77,31 @@ export default function Dashboard() {
     setDays(value);
   }
 
+  async function download() {
+    setDownloading(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/dashboard/export?days=${days}&endDate=${today()}`);
+      if (response.status === 401) return router.replace("/");
+      if (!response.ok) {
+        const result: { error?: string } = await response.json();
+        throw new Error(result.error || "Could not download dashboard data.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `dashboard-${days}-${today()}.xls`;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not download dashboard data.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   const maxDaily = data ? Math.max(1, ...data.series.flatMap((day) => [day.deposit, day.withdrawal, day.bonus])) : 1;
   const maxBank = data ? Math.max(1, ...data.banks.flatMap((bank) => [bank.deposit, bank.withdrawal])) : 1;
 
@@ -83,7 +109,12 @@ export default function Dashboard() {
     <>
       <div className="dashboard-page-heading">
         <div><p className="dashboard-eyebrow">OVERVIEW</p><h1>Dashboard</h1><p className="dashboard-subtitle">Live operational summary and P&amp;L overview.</p></div>
-        <label className="dashboard-period"><span>Period</span><select value={days} onChange={(event) => changeDays(event.target.value)} disabled={loading || refreshing}><option value="1">Today</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="15">Last 15 days</option><option value="30">Last 30 days</option><option value="all">All time</option></select></label>
+        <div className="dashboard-controls">
+          <label className="dashboard-period"><span>Period</span><select value={days} onChange={(event) => changeDays(event.target.value)} disabled={loading || refreshing}><option value="1">Today</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="15">Last 15 days</option><option value="30">Last 30 days</option><option value="all">All time</option></select></label>
+          <button type="button" className="user-action dashboard-download icon-button" onClick={download} disabled={loading || refreshing || downloading} aria-label="Download Excel" title="Download Excel">
+            {downloading ? <span className="download-spinner" aria-hidden="true" /> : <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M5 17v3h14v-3" /></svg>}
+          </button>
+        </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {loading && !data ? <section className="dashboard-empty"><p>Loading dashboard...</p></section> : data && (

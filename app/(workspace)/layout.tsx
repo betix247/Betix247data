@@ -21,14 +21,18 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [role, setRole] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/login", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error();
-        const data: { authenticated: boolean } = await response.json();
-        if (data.authenticated) setReady(true);
+        const data: { authenticated: boolean; role?: string } = await response.json();
+        if (data.authenticated && data.role) {
+          setRole(data.role);
+          setReady(true);
+        }
         else router.replace("/");
       })
       .catch(() => {
@@ -64,9 +68,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <button className="sidebar-close" type="button" aria-label="Close navigation" onClick={() => setMobileSidebarOpen(false)}>&times;</button>
         </div>
         <nav className="sidebar-nav" aria-label="Dashboard navigation">
-          <NavigationItems items={mainItems} pathname={pathname} onNavigate={() => setMobileSidebarOpen(false)} />
+          <NavigationItems items={mainItems.filter((item) => item.href !== "/add-user" || role === "admin")} pathname={pathname} onNavigate={() => setMobileSidebarOpen(false)} />
           <p className="sidebar-section">Reports</p>
-          <NavigationItems items={documentItems} pathname={pathname} onNavigate={() => setMobileSidebarOpen(false)} />
+          <NavigationItems items={documentItems.filter((item) => item.href !== "/follow-up" || role === "admin")} pathname={pathname} onNavigate={() => setMobileSidebarOpen(false)} />
         </nav>
         <p className="sidebar-note">More sections coming soon</p>
       </aside>

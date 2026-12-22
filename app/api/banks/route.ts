@@ -12,7 +12,9 @@ export async function GET(request: NextRequest) {
   }
   const offset = Number(pageValue) * 25;
   const canManage = actor.role === "admin";
-  const columns = canManage ? bankColumns : "id,short_name,bank_name,holder_name,Status,created_at";
+  const columns = canManage
+    ? bankColumns
+    : "id,short_name,bank_name,holder_name,account_number,ifsc_code,buy_date,start_date,end_date,vendor_name,rent,opening_balance,banking_username,banking_password,card_number,card_expiry,atm_pin,atm_cvv,upi_pin,login_pin,t_pin,created_at,Status";
   const { data, error } = await actor.supabase.from("bank_records")
     .select(columns).order("created_at", { ascending: false }).order("id").range(offset, offset + 25);
   if (error) {

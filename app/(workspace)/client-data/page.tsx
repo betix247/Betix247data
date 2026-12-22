@@ -1,12 +1,25 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 type ClientReport = {
   id: string; username: string; depositCount: number; depositAmount: number;
   withdrawalCount: number; withdrawalAmount: number; bonusAmount: number;
   bankPnl: number; masterPnl: number;
+};
+type ClientEntry = {
+  id: string;
+  deposit_date?: string;
+  withdrawal_date?: string;
+  bonus_date?: string;
+  bank_short_name?: string;
+  username: string;
+  amount: number;
+  utr_number?: string;
+  remark: string | null;
+  status?: string;
+  done_by: string;
 };
 
 function money(value: number) {
@@ -15,12 +28,48 @@ function money(value: number) {
 
 export default function ClientData() {
   const router = useRouter();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [rows, setRows] = useState<ClientReport[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
+  const [detailType, setDetailType] = useState<"deposit" | "withdrawal" | "bonus">("deposit");
+  const [detailUser, setDetailUser] = useState("");
+  const [detailEntries, setDetailEntries] = useState<ClientEntry[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  useEffect(() => {
+    if (detailUser && !dialogRef.current?.open) dialogRef.current?.showModal();
+  }, [detailUser]);
+
+  async function openEntries(client: ClientReport, type: "deposit" | "withdrawal" | "bonus") {
+    setDetailType(type);
+    setDetailUser(client.username);
+    setDetailEntries([]);
+    setDetailLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/client-data/entries?username=${encodeURIComponent(client.username)}&type=${type}`, { cache: "no-store" });
+      if (response.status === 401) return router.replace("/");
+      const result: { entries?: ClientEntry[]; error?: string } = await response.json();
+      if (!response.ok || !result.entries) throw new Error(result.error || "Could not load entries.");
+      setDetailEntries(result.entries);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load entries.");
+      dialogRef.current?.close();
+      setDetailUser("");
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  function closeEntries() {
+    dialogRef.current?.close();
+    setDetailUser("");
+    setDetailEntries([]);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,11 +120,25 @@ export default function ClientData() {
         {loading ? <p>Loading client data...</p> : rows.length === 0 ? <p>No clients found.</p> : <div className="user-table-wrap"><table className="user-table client-report-table">
           <thead><tr><th>Username</th><th>Deposit count</th><th>Deposit amount</th><th>Withdraw count</th><th>Withdraw amount</th><th>Bonus</th><th>Bank P&amp;L</th><th>Master P&amp;L</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={row.id}>
-            <td>{row.username}</td><td>{row.depositCount}</td><td>{money(row.depositAmount)}</td><td>{row.withdrawalCount}</td><td>{money(row.withdrawalAmount)}</td><td>{money(row.bonusAmount)}</td>
+            <td>{row.username}</td><td>{row.depositCount}</td><td><button type="button" className="amount-link" onClick={() => openEntries(row, "deposit")}>{money(row.depositAmount)}</button></td><td>{row.withdrawalCount}</td><td><button type="button" className="amount-link" onClick={() => openEntries(row, "withdrawal")}>{money(row.withdrawalAmount)}</button></td><td><button type="button" className="amount-link" onClick={() => openEntries(row, "bonus")}>{money(row.bonusAmount)}</button></td>
             <td className={row.bankPnl < 0 ? "pnl-negative" : "pnl-positive"}>{money(row.bankPnl)}</td><td className={row.masterPnl < 0 ? "pnl-negative" : "pnl-positive"}>{money(row.masterPnl)}</td>
           </tr>)}</tbody>
         </table></div>}
       </section>
+      <dialog ref={dialogRef} className="bank-dialog client-entry-dialog" onCancel={() => { setDetailUser(""); setDetailEntries([]); }}>
+        <div className="bank-dialog-heading">
+          <div><h2>{detailUser}</h2><p>{detailType[0].toUpperCase() + detailType.slice(1)} entries</p></div>
+          <button type="button" className="dialog-close" onClick={closeEntries} aria-label="Close client entries">&times;</button>
+        </div>
+        {detailLoading ? <p>Loading entries...</p> : detailEntries.length === 0 ? <p>No entries found.</p> : <div className="user-table-wrap"><table className="user-table">
+          <thead><tr><th>Date</th><th>Bank</th><th>Amount</th><th>UTR</th><th>Status</th><th>Remark</th><th>Done by</th></tr></thead>
+          <tbody>{detailEntries.map((entry) => <tr key={entry.id}>
+            <td>{entry.deposit_date || entry.withdrawal_date || entry.bonus_date}</td><td>{entry.bank_short_name || "—"}</td><td>{money(entry.amount)}</td><td>{entry.utr_number || "—"}</td>
+            <td>{entry.status ? <span className={`withdraw-status-label status-${entry.status}`}>{entry.status[0].toUpperCase() + entry.status.slice(1)}</span> : "—"}</td>
+            <td>{entry.remark || "—"}</td><td>{entry.done_by}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      </dialog>
     </>
   );
 }

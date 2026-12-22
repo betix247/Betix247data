@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireUser } from "../auth";
+import { requireAdmin } from "../auth";
 import { buildFollowUp } from "./follow-up";
 
 export async function GET(request: NextRequest) {
-  const user = await requireUser(request);
+  const user = await requireAdmin(request);
   if (user instanceof NextResponse) return user;
   const daysValue = request.nextUrl.searchParams.get("days") || "7";
   const search = (request.nextUrl.searchParams.get("search") || "").trim().toLowerCase();

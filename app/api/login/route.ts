@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     }
     return user;
   }
-  return NextResponse.json({ authenticated: true }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ authenticated: true, role: user.role }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {

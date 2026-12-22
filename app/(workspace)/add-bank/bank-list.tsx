@@ -8,23 +8,23 @@ type Bank = {
   short_name: string;
   bank_name: string;
   holder_name: string;
-  account_number: string;
-  ifsc_code: string;
-  buy_date: string;
-  start_date: string;
-  end_date: string | null;
-  vendor_name: string | null;
-  rent: number | null;
-  opening_balance: number | null;
-  banking_username: string | null;
-  banking_password: string | null;
-  card_number: string | null;
-  card_expiry: string | null;
-  atm_pin: string | null;
-  atm_cvv: string | null;
-  upi_pin: string | null;
-  login_pin: string | null;
-  t_pin: string | null;
+  account_number?: string;
+  ifsc_code?: string;
+  buy_date?: string;
+  start_date?: string;
+  end_date?: string | null;
+  vendor_name?: string | null;
+  rent?: number | null;
+  opening_balance?: number | null;
+  banking_username?: string | null;
+  banking_password?: string | null;
+  card_number?: string | null;
+  card_expiry?: string | null;
+  atm_pin?: string | null;
+  atm_cvv?: string | null;
+  upi_pin?: string | null;
+  login_pin?: string | null;
+  t_pin?: string | null;
   created_at: string;
   Status: string;
 };
@@ -225,7 +225,7 @@ export default function BankList({ revision }: { revision: number }) {
       {loading ? <p>Loading banks...</p> : banks.length === 0 ? <p>No banks found.</p> : (
         <div className="user-table-wrap">
           <table className="user-table">
-            <thead><tr><th>Short name</th><th>Bank name</th><th>Holder name</th><th>Status</th>{canManage && <th>Actions</th>}</tr></thead>
+            <thead><tr><th>Short name</th><th>Bank name</th><th>Holder name</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>{banks.map((bank) => {
               const active = bank.Status.toLowerCase() === "active";
               return (
@@ -237,11 +237,11 @@ export default function BankList({ revision }: { revision: number }) {
                     {canManage ? <button type="button" role="switch" aria-checked={active} className={`bank-status-switch${active ? " is-active" : ""}`} disabled={!!busyId} onClick={() => updateStatus(bank)} aria-label={`${active ? "Deactivate" : "Activate"} ${bank.short_name}`}><span /></button> : <span className={`withdraw-status-label status-${active ? "success" : "failed"}`}>{active ? "Active" : "Inactive"}</span>}
                     {canManage && <span className="bank-status-label">{bank.Status}</span>}
                   </td>
-                  {canManage && <td><div className="user-actions">
+                  <td><div className="user-actions">
                     <button type="button" className="user-action" onClick={() => openDialog(bank, "view")} disabled={!!busyId}>View</button>
-                    <button type="button" className="user-action" onClick={() => openDialog(bank, "edit")} disabled={!!busyId}>Edit</button>
-                    <button type="button" className="user-action user-delete" onClick={() => deleteBank(bank)} disabled={!!busyId}>Delete</button>
-                  </div></td>}
+                    {canManage && <button type="button" className="user-action" onClick={() => openDialog(bank, "edit")} disabled={!!busyId}>Edit</button>}
+                    {canManage && <button type="button" className="user-action user-delete" onClick={() => deleteBank(bank)} disabled={!!busyId}>Delete</button>}
+                  </div></td>
                 </tr>
               );
             })}</tbody>

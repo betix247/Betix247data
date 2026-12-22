@@ -22,8 +22,29 @@ export default function FollowUp() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
+  const [allowed, setAllowed] = useState(false);
 
   useEffect(() => {
+    const accessController = new AbortController();
+    fetch("/api/profile", { cache: "no-store", signal: accessController.signal })
+      .then(async (response) => {
+        if (response.status === 401) return router.replace("/");
+        const result: { role?: string; error?: string } = await response.json();
+        if (!response.ok || !result.role) throw new Error(result.error || "Could not verify access.");
+        if (result.role !== "admin") {
+          router.replace("/dashboard");
+          return;
+        }
+        setAllowed(true);
+      })
+      .catch((cause: unknown) => {
+        if (!accessController.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not verify access.");
+      });
+    return () => accessController.abort();
+  }, [router]);
+
+  useEffect(() => {
+    if (!allowed) return;
     const controller = new AbortController();
     fetch(`/api/follow-up?days=${days}&search=${encodeURIComponent(search)}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -35,7 +56,7 @@ export default function FollowUp() {
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load follow-up clients."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [days, router, search]);
+  }, [allowed, days, router, search]);
 
   function searchClients(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setLoading(true); setSearch(searchInput.trim());
@@ -52,6 +73,8 @@ export default function FollowUp() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not download follow-up data."); }
     finally { setDownloading(false); }
   }
+
+  if (!allowed) return <main className="dashboard-status">{error || "Checking access..."}</main>;
 
   return (
     <>
